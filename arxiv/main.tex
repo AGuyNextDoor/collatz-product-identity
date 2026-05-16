@@ -1,0 +1,297 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{hyperref}
+\usepackage[margin=1in]{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  showstringspaces=false,
+  keywordstyle=\color{blue}\bfseries,
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\collatzSeq}{collatzSeq}
+\newcommand{\nutwo}{\nu_2}
+\newcommand{\nuthree}{\nu_3}
+\newcommand{\OddOrbit}{\mathrm{OddOrbit}}
+
+\title{A Product Identity for the Collatz Correction Ratio,\\ Formalized in Lean 4}
+
+\author{AGuyNextDoor\thanks{Github: \url{https://github.com/AGuyNextDoor}}}
+
+\date{May 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We derive an exact multiplicative product identity for the Collatz/Syracuse \emph{correction ratio} $R(n, t) := \mathrm{correction}(n, t) / (n \cdot 3^{\nu_3(n, t)})$, where $\mathrm{correction}$ is the integer error term in Janik's Collatz identity. The identity states
+\[
+1 + R(n, t) \;=\; \prod_{\substack{0 \le i < t \\ \collatzSeq(n,i) \text{ odd}}} \!\!\Bigl(1 + \frac{1}{3 \cdot \collatzSeq(n,i)}\Bigr).
+\]
+When the orbit reaches $1$ at time $\sigma$, this product equals the canonical Diophantine ratio $2^{\nu_2(\sigma)} / (n \cdot 3^{\nu_3(\sigma)})$, which is a linear form in $\log 2$ and $\log 3$ shifted by $\log n$ --- the domain of Baker's theorem on linear forms in logarithms and its effective refinements by Mignotte. We formalize twelve theorems in Lean~4 + Mathlib, with no \texttt{sorry}, including the full product identity, the Baker connection, and supporting infrastructure. The companion empirical search confirms $n = 993$ as the unique champion of both $R$ and the harmonic sum $\Sigma_n := \sum 1/m_i$ on $[1, 10^7]$, suggesting a strong conjecture $\Sigma_n \le \Sigma_{993} \approx 0.6899$ universally, which would imply Collatz globally via Janik's conditional theorem. The global Collatz conjecture remains open.
+\end{abstract}
+
+\section{Introduction}
+
+The Collatz (or Syracuse, or $3x+1$) conjecture asserts that for every positive integer $n$, the iterated map
+\[
+T(n) = \begin{cases} n/2 & \text{if $n$ even,} \\ 3n+1 & \text{if $n$ odd,} \end{cases}
+\]
+eventually reaches $1$. The conjecture is open since Collatz proposed it in 1937 and has been verified computationally for all $n$ up to $2.36 \cdot 10^{21}$ (Roosendaal, 2024); see~\cite{Lagarias} for a survey.
+
+Recent work decomposes the conjecture into two parts: \emph{(NoCycle)} no nontrivial cycle on $\mathbb{N}$, and \emph{(NoDivergence)} no orbit diverges to $\infty$. Knight~\cite{Knight2025} proved \emph{(NoCycle)} unconditionally in 2025, leaving \emph{(NoDivergence)} as the remaining obstacle. Tao~\cite{Tao2019} showed \emph{(NoDivergence)} for almost all $n$ (logarithmic density~$1$). Janik~\cite{Janik2026} has formalized a partial Lean proof of \emph{(NoDivergence)} conditional on a bounded correction term.
+
+The present note contributes:
+\begin{enumerate}
+  \item A new exact multiplicative \emph{product identity} for the correction ratio $R(n, t)$ (Theorem~\ref{thm:product}), derived elementarily from Janik's identity.
+  \item A formalization of twelve theorems in Lean~4 with Mathlib, all without \texttt{sorry}, including the product identity and its connection to the canonical Diophantine ratio.
+  \item A reformulation of Janik's bounded-correction Conjecture~395.1 in three equivalent forms (correction, product, Baker-style), enabling new attack vectors.
+  \item Empirical evidence (parallel search on $[1, 10^7]$) supporting a sharper conjecture (Conjecture~\ref{conj:419}), which would close Collatz globally when combined with Janik's framework.
+\end{enumerate}
+
+The full Lean source and supporting code are available at \url{https://github.com/AGuyNextDoor/collatz-product-identity}.
+
+\section{Setup}
+
+Let $T : \mathbb{N} \to \mathbb{N}$ be the Collatz map. Define $\collatzSeq(n, t) := T^t(n)$ (the $t$-fold iterate). Let $\nu_2(n, t)$ (resp.\ $\nu_3(n, t)$) count the even (resp.\ odd) steps in the orbit interval $[0, t)$.
+
+\begin{lemma}[Janik's Collatz identity]
+\label{lem:janik}
+For all $n, t$:
+\[
+\collatzSeq(n, t) \cdot 2^{\nu_2(n, t)} \;=\; n \cdot 3^{\nu_3(n, t)} \;+\; \mathrm{correction}(n, t).
+\]
+\end{lemma}
+
+\begin{definition}[Correction ratio]
+\[
+R(n, t) \;:=\; \frac{\mathrm{correction}(n, t)}{n \cdot 3^{\nu_3(n, t)}}.
+\]
+\end{definition}
+
+Equivalently, $1 + R(n, t) = \collatzSeq(n, t) \cdot 2^{\nu_2(n, t)} / (n \cdot 3^{\nu_3(n, t)})$.
+
+The function $t \mapsto R(n, t)$ is non-decreasing in $t$ (proven below).
+
+\section{The product identity}
+
+\subsection{Step recurrences}
+
+\begin{lemma}[Even step]
+\label{lem:even}
+If $\collatzSeq(n, t)$ is even, then $R(n, t+1) = R(n, t)$.
+\end{lemma}
+
+\begin{proof}[Proof sketch]
+At an even step, $\collatzSeq(n, t+1) = \collatzSeq(n, t)/2$, $\nu_2$ increments by $1$, and $\nu_3$ is unchanged. Direct substitution shows the numerator $\collatzSeq \cdot 2^{\nu_2}$ is invariant, hence $\mathrm{correction}$ is invariant, hence $R$ is invariant.
+\end{proof}
+
+\begin{lemma}[Odd step]
+\label{lem:odd}
+If $\collatzSeq(n, t) = m$ is odd, then
+\[
+1 + R(n, t+1) \;=\; (1 + R(n, t)) \cdot \Bigl(1 + \frac{1}{3m}\Bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+At an odd step, $\collatzSeq(n, t+1) = 3m + 1$, $\nu_3$ increments by $1$, and $\nu_2$ is unchanged. Expanding $\mathrm{correction}(n, t+1) = (3m+1) \cdot 2^{\nu_2} - n \cdot 3 \cdot 3^{\nu_3}$ and applying Lemma~\ref{lem:janik} at time $t$ gives
+\[
+\mathrm{correction}(n, t+1) = 3 \cdot \mathrm{correction}(n, t) + 2^{\nu_2(n, t)}.
+\]
+Therefore
+\[
+R(n, t+1) = R(n, t) + \frac{2^{\nu_2(n, t)}}{3 n \cdot 3^{\nu_3(n, t)}}.
+\]
+By Lemma~\ref{lem:janik}, $2^{\nu_2(n, t)} / (n \cdot 3^{\nu_3(n, t)}) = (1 + R(n, t))/m$. Substituting and rearranging yields the stated multiplicative form.
+\end{proof}
+
+\subsection{Main identity}
+
+\begin{theorem}[Product identity]
+\label{thm:product}
+For every $n \ge 1$ and every $t \ge 0$,
+\[
+1 + R(n, t) \;=\; \prod_{\substack{0 \le i < t \\ \collatzSeq(n,i)\ \text{odd}}} \!\!\Bigl(1 + \frac{1}{3 \cdot \collatzSeq(n, i)}\Bigr).
+\]
+\end{theorem}
+
+\begin{proof}
+By induction on $t$. Base case $t = 0$: both sides equal $1$ since $\mathrm{correction}(n, 0) = 0$ and the empty product is $1$. Inductive step: if step $t$ is even (Lemma~\ref{lem:even}), both sides are preserved; if step $t$ is odd (Lemma~\ref{lem:odd}), both sides are multiplied by $(1 + 1/(3m))$.
+\end{proof}
+
+\section{Connection to Baker's theorem}
+
+\begin{theorem}[Baker form]
+\label{thm:baker}
+If the orbit of $n$ reaches $1$ at time $\sigma$, then
+\[
+1 + R(n, \sigma) \;=\; \frac{2^{\nu_2(n, \sigma)}}{n \cdot 3^{\nu_3(n, \sigma)}}.
+\]
+\end{theorem}
+
+\begin{proof}
+Lemma~\ref{lem:janik} with $\collatzSeq(n, \sigma) = 1$.
+\end{proof}
+
+\begin{corollary}[Triple identity]
+\label{cor:triple}
+For $n$ with terminating orbit,
+\[
+\frac{2^{\nu_2(n, \sigma)}}{n \cdot 3^{\nu_3(n, \sigma)}} \;=\; \prod_{m \in \OddOrbit(n)} \Bigl(1 + \frac{1}{3m}\Bigr) \;=\; 1 + R(n, \sigma).
+\]
+Taking logarithms:
+\[
+\nu_2 \log 2 \;-\; \nu_3 \log 3 \;-\; \log n \;=\; \log\bigl(1 + R(n, \sigma)\bigr).
+\]
+\end{corollary}
+
+The left-hand side is exactly the type of expression bounded effectively by Baker's theorem~\cite{Baker1966} and its refinements by Mignotte~\cite{Mignotte1973} and Laurent--Mignotte--Nesterenko~\cite{LMN1995}. A sufficient effective bound would yield Janik's Conjecture~395.1 immediately.
+
+\section{The harmonic sum $\Sigma_n$ and Conjecture 419.1}
+
+\begin{definition}
+\[
+\Sigma_n(t) \;:=\; \sum_{\substack{0 \le i < t \\ \collatzSeq(n,i)\ \text{odd}}} \frac{1}{\collatzSeq(n, i)}.
+\]
+\end{definition}
+
+Using $\log(1+x) \le x$ for $x \ge 0$ in Theorem~\ref{thm:product}:
+\begin{proposition}
+$\log(1 + R(n, t)) \;\le\; \Sigma_n(t) / 3$, hence $R(n, t) \le \exp(\Sigma_n(t)/3) - 1$.
+\end{proposition}
+
+\subsection{Empirical findings}
+
+We verified the product identity numerically using exact rational arithmetic (Python \texttt{Fraction}) for all $n \in [1, 1000]$ (zero failures) and performed a parallel search for $\sup \Sigma_n$ on $[1, 10^7]$:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+Range & Champion $n^*$ & $\Sigma_{n^*}$ \\
+\midrule
+$[1, 10^4]$ & $993$ & $0.6898634584\ldots$ \\
+$[1, 10^5]$ & $993$ & $0.6898634584\ldots$ \\
+$[1, 10^6]$ & $993$ & $0.6898634584\ldots$ \\
+$[1, 10^7]$ & $993$ & $0.6898634584\ldots$ \\
+\bottomrule
+\end{tabular}
+\caption{Champion for $\Sigma_n$ across increasing ranges. Zero exceedances of $\Sigma_{993}$ found.}
+\end{table}
+
+The orbit of $993$ visits 32 distinct odd values, including $\{5, 7, 11, 13, 17, 37, 43, 49, 65, \ldots\}$. Near-saturation of small primes explains its maximum.
+
+\begin{conjecture}[Universal $\Sigma$-bound]
+\label{conj:419}
+For all $n \ge 1$, $\Sigma_n \le \Sigma_{993}$, with unique maximum at $n = 993$.
+\end{conjecture}
+
+Conjecture~\ref{conj:419} would imply $R(n) \le \exp(0.6899/3) - 1 < 0.259$, hence $R(n) < 1/3$ universally, which combined with Janik's \texttt{seq\_eq\_one\_of\_pow\_bound} yields the divergence-free half of Collatz.
+
+\section{Lean 4 formalization}
+
+The following twelve theorems are formalized without \texttt{sorry} in the file \texttt{CollatzProofs/CorrectionRatio.lean}:
+
+\begin{enumerate}
+  \item \texttt{collatzSeq\_succ}, \texttt{T\_of\_even}, \texttt{T\_of\_odd} -- step relations.
+  \item \texttt{nu2\_succ\_of\_even}, \texttt{nu2\_succ\_of\_odd}, \texttt{nu3\_succ\_of\_even}, \texttt{nu3\_succ\_of\_odd} -- counter updates.
+  \item \texttt{R\_ratio\_zero}: $R(n, 0) = 0$.
+  \item \texttt{R\_ratio\_step\_even}: Lemma~\ref{lem:even}.
+  \item \texttt{R\_ratio\_step\_odd}: Lemma~\ref{lem:odd}.
+  \item \texttt{R\_ratio\_product}: Theorem~\ref{thm:product}.
+  \item \texttt{one\_plus\_R\_at\_terminal}: Theorem~\ref{thm:baker}.
+  \item \texttt{product\_eq\_pow\_ratio}: Corollary~\ref{cor:triple}.
+  \item \texttt{R\_ratio\_nonneg}: monotonicity of $R$.
+  \item \texttt{Sigma\_n\_nonneg}, \texttt{Sigma\_n\_mono} -- properties of $\Sigma_n$.
+\end{enumerate}
+
+The proofs rely on \texttt{field\_simp}, \texttt{push\_cast}, \texttt{ring}, and \texttt{linear\_combination} from Mathlib. The build is verified with \texttt{lake build}.
+
+\section{Discussion}
+
+\paragraph{Status.} The global Collatz conjecture remains open, consistent with its 89-year history. This work contributes:
+\begin{itemize}
+  \item A new exact identity that admits three equivalent formulations.
+  \item A clean Lean~4 formalization extending Janik's framework.
+  \item A sharper empirical conjecture (\ref{conj:419}) that bridges the orbit-structural and Diophantine perspectives.
+\end{itemize}
+
+\paragraph{Toward a proof.} The Baker-form of the identity (Corollary~\ref{cor:triple}) reduces the problem to bounding $|\nu_2 \log 2 - \nu_3 \log 3 - \log n|$ from above along Collatz orbits. Existing effective lower bounds (Baker, Mignotte, Laurent--Mignotte--Nesterenko, Rhin) provide \emph{lower} bounds on this quantity for generic $(\nu_2, \nu_3, n)$, but Collatz constrains $(\nu_2, \nu_3)$ to specific orbit-determined values, where a structural upper bound is required. This is precisely the obstacle in Janik's \texttt{simultaneous\_approx\_log2\_5\_7} sorry. Future work should target this connection.
+
+\section*{Acknowledgements}
+The Lean formalization builds on Mathlib4 and the framework of Janik~\cite{Janik2026}. Numerical verification used Python's \texttt{multiprocessing} on a Mac M4 Max.
+
+\begin{thebibliography}{99}
+
+\bibitem{Lagarias}
+J.~C.~Lagarias.
+\emph{The $3x + 1$ problem and its generalizations}.
+American Mathematical Monthly, 1985.
+
+\bibitem{Knight2025}
+K.~Knight.
+\emph{Collatz high cycles do not exist}.
+Discrete Mathematics, 2025. \href{https://doi.org/10.1016/j.disc.2025.114812}{DOI:10.1016/j.disc.2025.114812}.
+
+\bibitem{Tao2019}
+T.~Tao.
+\emph{Almost all orbits of the Collatz map attain almost bounded values}.
+arXiv:1909.03562, 2019.
+
+\bibitem{Janik2026}
+J.~Janik.
+\emph{A Lean 4 formalization of a spectral-gap approach to Collatz}.
+arXiv:2602.10177, 2026.
+
+\bibitem{Baker1966}
+A.~Baker.
+\emph{Linear forms in the logarithms of algebraic numbers}.
+Mathematika, 13:204--216, 1966.
+
+\bibitem{Mignotte1973}
+M.~Mignotte.
+\emph{Approximation des nombres alg\'ebriques par des nombres alg\'ebriques de grand degr\'e}.
+Annales de la Facult\'e des Sciences de Toulouse, 1973.
+
+\bibitem{LMN1995}
+M.~Laurent, M.~Mignotte, Y.~Nesterenko.
+\emph{Formes lin\'eaires en deux logarithmes et d\'eterminants d'interpolation}.
+J. Number Theory, 1995.
+
+\bibitem{Roof2025}
+T.~Roof.
+\emph{A 2-adic obstruction theorem for Collatz}.
+Preprint, 2025.
+
+\end{thebibliography}
+
+\end{document}
