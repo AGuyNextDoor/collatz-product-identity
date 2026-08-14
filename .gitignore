@@ -27,3 +27,20 @@ venv/
 # Memory snapshots / scratch
 /tmp/
 *.log
+
+# LaTeX build artifacts (main.tex and main.pdf are tracked)
+arxiv/*.aux
+arxiv/*.out
+arxiv/*.toc
+arxiv/*.fls
+arxiv/*.fdb_latexmk
+arxiv/*.synctex.gz
+
+# Abandoned early Lean scaffold. ~6.9 GB, almost entirely .lake artifacts.
+/lean/
+
+# Stale copy of the Lean project, superseded by /formalization/.
+# It contains a nested empty .git (a `lake new` scaffolding artifact) which made
+# git skip it silently — that is why no .lean file was ever published. ~7.1 GB.
+# Both this and /lean/ are safe to delete: `rm -rf CollatzProofs lean`.
+/CollatzProofs/

@@ -52,11 +52,11 @@
 \maketitle
 
 \begin{abstract}
-We derive an exact multiplicative product identity for the Collatz/Syracuse \emph{correction ratio} $R(n, t) := \mathrm{correction}(n, t) / (n \cdot 3^{\nu_3(n, t)})$, where $\mathrm{correction}$ is the integer error term in Janik's Collatz identity. The identity states
+We derive an exact multiplicative product identity for the Collatz/Syracuse \emph{correction ratio} $R(n, t) := \mathrm{correction}(n, t) / (n \cdot 3^{\nu_3(n, t)})$, where $\mathrm{correction}$ is the integer error term in the classical closed form of the Collatz iteration. The identity states
 \[
 1 + R(n, t) \;=\; \prod_{\substack{0 \le i < t \\ \collatzSeq(n,i) \text{ odd}}} \!\!\Bigl(1 + \frac{1}{3 \cdot \collatzSeq(n,i)}\Bigr).
 \]
-When the orbit reaches $1$ at time $\sigma$, this product equals the canonical Diophantine ratio $2^{\nu_2(\sigma)} / (n \cdot 3^{\nu_3(\sigma)})$, which is a linear form in $\log 2$ and $\log 3$ shifted by $\log n$ --- the domain of Baker's theorem on linear forms in logarithms and its effective refinements by Mignotte. We formalize twelve theorems in Lean~4 + Mathlib, with no \texttt{sorry}, including the full product identity, the Baker connection, and supporting infrastructure. The companion empirical search confirms $n = 993$ as the unique champion of both $R$ and the harmonic sum $\Sigma_n := \sum 1/m_i$ on $[1, 10^7]$, suggesting a strong conjecture $\Sigma_n \le \Sigma_{993} \approx 0.6899$ universally, which would imply Collatz globally via Janik's conditional theorem. The global Collatz conjecture remains open.
+When the orbit reaches $1$ at time $\sigma$, this product equals the canonical Diophantine ratio $2^{\nu_2(\sigma)} / (n \cdot 3^{\nu_3(\sigma)})$, which is a linear form in $\log 2$ and $\log 3$ shifted by $\log n$ --- the domain of Baker's theorem on linear forms in logarithms and its effective refinements by Mignotte. We formalize twelve theorems in Lean~4 + Mathlib, with no \texttt{sorry} and with a machine-checked axiom trace, including the full product identity, the Baker connection, and supporting infrastructure. The companion empirical search identifies $n = 993$ as the unique champion of both $R$ and the harmonic sum $\Sigma_n := \sum 1/m_i$ on $[1, 10^7]$, suggesting the conjecture $\Sigma_n \le \Sigma_{993} \approx 0.6899$ universally. The derivation of the identity is elementary and we claim no priority for it; the contribution we do claim is the formalization and the resulting reformulations. The global Collatz conjecture remains open.
 \end{abstract}
 
 \section{Introduction}
@@ -67,14 +67,20 @@ T(n) = \begin{cases} n/2 & \text{if $n$ even,} \\ 3n+1 & \text{if $n$ odd,} \end
 \]
 eventually reaches $1$. The conjecture is open since Collatz proposed it in 1937 and has been verified computationally for all $n$ up to $2.36 \cdot 10^{21}$ (Roosendaal, 2024); see~\cite{Lagarias} for a survey.
 
-Recent work decomposes the conjecture into two parts: \emph{(NoCycle)} no nontrivial cycle on $\mathbb{N}$, and \emph{(NoDivergence)} no orbit diverges to $\infty$. Knight~\cite{Knight2025} proved \emph{(NoCycle)} unconditionally in 2025, leaving \emph{(NoDivergence)} as the remaining obstacle. Tao~\cite{Tao2019} showed \emph{(NoDivergence)} for almost all $n$ (logarithmic density~$1$). Janik~\cite{Janik2026} has formalized a partial Lean proof of \emph{(NoDivergence)} conditional on a bounded correction term.
+It is customary to decompose the conjecture into two parts: \emph{(NoCycle)} no nontrivial cycle on $\mathbb{N}$, and \emph{(NoDivergence)} no orbit diverges to $\infty$. On the cycle side, Steiner~\cite{Steiner1977} excluded nontrivial \emph{circuits} (1-cycles), and Knight~\cite{Knight2025} has recently excluded \emph{high cycles}; together these cover the nontrivial cycles of $T$ on $\mathbb{N}$, leaving \emph{(NoDivergence)} as the remaining obstacle. Tao~\cite{Tao2019} showed \emph{(NoDivergence)} for almost all $n$ (logarithmic density~$1$).
+
+Our starting point is the classical closed form of the Collatz iteration,
+\begin{equation}\label{eq:classical}
+T^t(n)\cdot 2^{\nu_2(n,t)} \;=\; n\cdot 3^{\nu_3(n,t)} + \mathrm{correction}(n,t),
+\end{equation}
+which goes back to the parity-vector analysis of Terras~\cite{Terras1976} and Everett~\cite{Everett1977}; see~\cite{Lagarias} for the standard account. We take \eqref{eq:classical} as a definition of the integer $\mathrm{correction}(n,t)$ and study the normalized ratio $R(n,t)$.
 
 The present note contributes:
 \begin{enumerate}
-  \item A new exact multiplicative \emph{product identity} for the correction ratio $R(n, t)$ (Theorem~\ref{thm:product}), derived elementarily from Janik's identity.
-  \item A formalization of twelve theorems in Lean~4 with Mathlib, all without \texttt{sorry}, including the product identity and its connection to the canonical Diophantine ratio.
-  \item A reformulation of Janik's bounded-correction Conjecture~395.1 in three equivalent forms (correction, product, Baker-style), enabling new attack vectors.
-  \item Empirical evidence (parallel search on $[1, 10^7]$) supporting a sharper conjecture (Conjecture~\ref{conj:419}), which would close Collatz globally when combined with Janik's framework.
+  \item An exact multiplicative \emph{product identity} for the correction ratio $R(n, t)$ (Theorem~\ref{thm:product}), obtained by an elementary telescoping of~\eqref{eq:classical}. We make no priority claim: the derivation is short and the identity may well be known in an equivalent form; we have not located it in this shape in the literature, and would welcome a pointer.
+  \item A formalization in Lean~4 with Mathlib of twelve theorems, all without \texttt{sorry}, including the product identity and its connection to the canonical Diophantine ratio. Every result is checked to depend only on \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}; in particular no result relies on \texttt{native\_decide}.
+  \item A reformulation of the bounded-correction hypothesis in three equivalent forms (correction, product, Baker-style), enabling new attack vectors.
+  \item Empirical evidence (parallel search on $[1, 10^7]$) supporting a sharper conjecture (Conjecture~\ref{conj:419}).
 \end{enumerate}
 
 The full Lean source and supporting code are available at \url{https://github.com/AGuyNextDoor/collatz-product-identity}.
@@ -83,7 +89,7 @@ The full Lean source and supporting code are available at \url{https://github.co
 
 Let $T : \mathbb{N} \to \mathbb{N}$ be the Collatz map. Define $\collatzSeq(n, t) := T^t(n)$ (the $t$-fold iterate). Let $\nu_2(n, t)$ (resp.\ $\nu_3(n, t)$) count the even (resp.\ odd) steps in the orbit interval $[0, t)$.
 
-\begin{lemma}[Janik's Collatz identity]
+\begin{lemma}[Classical closed form; Terras~\cite{Terras1976}, Everett~\cite{Everett1977}]
 \label{lem:janik}
 For all $n, t$:
 \[
@@ -174,7 +180,7 @@ Taking logarithms:
 \]
 \end{corollary}
 
-The left-hand side is exactly the type of expression bounded effectively by Baker's theorem~\cite{Baker1966} and its refinements by Mignotte~\cite{Mignotte1973} and Laurent--Mignotte--Nesterenko~\cite{LMN1995}. A sufficient effective bound would yield Janik's Conjecture~395.1 immediately.
+The left-hand side is exactly the type of expression bounded effectively by Baker's theorem~\cite{Baker1966} and its refinements by Mignotte~\cite{Mignotte1973} and Laurent--Mignotte--Nesterenko~\cite{LMN1995}. A sufficient effective bound would yield the bounded-correction hypothesis immediately.
 
 \section{The harmonic sum $\Sigma_n$ and Conjecture 419.1}
 
@@ -215,11 +221,11 @@ The orbit of $993$ visits 32 distinct odd values, including $\{5, 7, 11, 13, 17,
 For all $n \ge 1$, $\Sigma_n \le \Sigma_{993}$, with unique maximum at $n = 993$.
 \end{conjecture}
 
-Conjecture~\ref{conj:419} would imply $R(n) \le \exp(0.6899/3) - 1 < 0.259$, hence $R(n) < 1/3$ universally, which combined with Janik's \texttt{seq\_eq\_one\_of\_pow\_bound} yields the divergence-free half of Collatz.
+Conjecture~\ref{conj:419} would imply $R(n) \le \exp(0.6899/3) - 1 < 0.259$, hence $R(n) < 1/3$ universally. Whether a universal bound $R < 1/3$ suffices to rule out divergence depends on a further step that we do not establish here; we state Conjecture~\ref{conj:419} on its own merits and make no conditional claim about Collatz on its basis.
 
 \section{Lean 4 formalization}
 
-The following twelve theorems are formalized without \texttt{sorry} in the file \texttt{CollatzProofs/CorrectionRatio.lean}:
+The following twelve theorems are formalized without \texttt{sorry} in the file \texttt{formalization/CollatzProofs/CorrectionRatio.lean}:
 
 \begin{enumerate}
   \item \texttt{collatzSeq\_succ}, \texttt{T\_of\_even}, \texttt{T\_of\_odd} -- step relations.
@@ -234,21 +240,29 @@ The following twelve theorems are formalized without \texttt{sorry} in the file 
   \item \texttt{Sigma\_n\_nonneg}, \texttt{Sigma\_n\_mono} -- properties of $\Sigma_n$.
 \end{enumerate}
 
-The proofs rely on \texttt{field\_simp}, \texttt{push\_cast}, \texttt{ring}, and \texttt{linear\_combination} from Mathlib. The build is verified with \texttt{lake build}.
+The proofs rely on \texttt{field\_simp}, \texttt{push\_cast}, \texttt{ring}, and \texttt{linear\_combination} from Mathlib. The build is verified with \texttt{lake build}, which reports no \texttt{sorry} warning for any module it builds.
+
+\paragraph{Axiom trace.} Absence of \texttt{sorry} in the source is necessary but not sufficient; we therefore also check what each result actually depends on. The file \texttt{formalization/CollatzProofs/Audit.lean} runs \verb|#print axioms| on every theorem above (and on the orbital-calculus results of the companion development). Each reports
+\begin{center}
+\texttt{depends on axioms: [propext, Classical.choice, Quot.sound]}
+\end{center}
+--- the three standard Mathlib axioms. In particular \texttt{sorryAx} never appears, and neither does \texttt{Lean.ofReduceBool}, so none of these results is obtained via \texttt{native\_decide}. The repository does contain \texttt{native\_decide} verifications of finite ranges; those are isolated in separate modules, are not imported by the main library, and carry the strictly weaker guarantee that \texttt{native\_decide} provides.
+
+\paragraph{Exploratory material.} A single module, \texttt{formalization/CollatzProofs/Exploratory.lean}, contains one \texttt{sorry}: an unproved sketch of a conditional boundedness statement. It is imported by nothing and none of the results above depends on it.
 
 \section{Discussion}
 
 \paragraph{Status.} The global Collatz conjecture remains open, consistent with its 89-year history. This work contributes:
 \begin{itemize}
-  \item A new exact identity that admits three equivalent formulations.
-  \item A clean Lean~4 formalization extending Janik's framework.
+  \item An exact identity that admits three equivalent formulations.
+  \item A clean Lean~4 formalization, with a machine-checked axiom trace.
   \item A sharper empirical conjecture (\ref{conj:419}) that bridges the orbit-structural and Diophantine perspectives.
 \end{itemize}
 
-\paragraph{Toward a proof.} The Baker-form of the identity (Corollary~\ref{cor:triple}) reduces the problem to bounding $|\nu_2 \log 2 - \nu_3 \log 3 - \log n|$ from above along Collatz orbits. Existing effective lower bounds (Baker, Mignotte, Laurent--Mignotte--Nesterenko, Rhin) provide \emph{lower} bounds on this quantity for generic $(\nu_2, \nu_3, n)$, but Collatz constrains $(\nu_2, \nu_3)$ to specific orbit-determined values, where a structural upper bound is required. This is precisely the obstacle in Janik's \texttt{simultaneous\_approx\_log2\_5\_7} sorry. Future work should target this connection.
+\paragraph{Toward a proof.} The Baker-form of the identity (Corollary~\ref{cor:triple}) reduces the problem to bounding $|\nu_2 \log 2 - \nu_3 \log 3 - \log n|$ from above along Collatz orbits. Existing effective lower bounds (Baker, Mignotte, Laurent--Mignotte--Nesterenko, Rhin) provide \emph{lower} bounds on this quantity for generic $(\nu_2, \nu_3, n)$, but Collatz constrains $(\nu_2, \nu_3)$ to specific orbit-determined values, where a structural upper bound is required. Future work should target this connection.
 
 \section*{Acknowledgements}
-The Lean formalization builds on Mathlib4 and the framework of Janik~\cite{Janik2026}. Numerical verification used Python's \texttt{multiprocessing} on a Mac M4 Max.
+The Lean formalization builds on Mathlib4. Numerical verification used Python's \texttt{multiprocessing} on a Mac M4 Max. This work was produced with substantial assistance from a large language model (Anthropic's Claude), which derived the identity and wrote the Lean tactic scripts; the author checked and takes responsibility for the results.
 
 \begin{thebibliography}{99}
 
@@ -257,10 +271,25 @@ J.~C.~Lagarias.
 \emph{The $3x + 1$ problem and its generalizations}.
 American Mathematical Monthly, 1985.
 
+\bibitem{Terras1976}
+R.~Terras.
+\emph{A stopping time problem on the positive integers}.
+Acta Arithmetica, 30:241--252, 1976.
+
+\bibitem{Everett1977}
+C.~J.~Everett.
+\emph{Iteration of the number-theoretic function $f(2n) = n$, $f(2n+1) = 3n+2$}.
+Advances in Mathematics, 25(1):42--45, 1977.
+
+\bibitem{Steiner1977}
+R.~P.~Steiner.
+\emph{A theorem on the Syracuse problem}.
+Proceedings of the 7th Manitoba Conference on Numerical Mathematics, 553--559, 1977.
+
 \bibitem{Knight2025}
 K.~Knight.
 \emph{Collatz high cycles do not exist}.
-Discrete Mathematics, 2025. \href{https://doi.org/10.1016/j.disc.2025.114812}{DOI:10.1016/j.disc.2025.114812}.
+Discrete Mathematics, 349(3):114812, 2026. \href{https://doi.org/10.1016/j.disc.2025.114812}{DOI:10.1016/j.disc.2025.114812}.
 
 \bibitem{Tao2019}
 T.~Tao.
@@ -269,8 +298,11 @@ arXiv:1909.03562, 2019.
 
 \bibitem{Janik2026}
 J.~Janik.
-\emph{A Lean 4 formalization of a spectral-gap approach to Collatz}.
-arXiv:2602.10177, 2026.
+\emph{I built a 9,000-line proof assistant formalization of the Collatz conjecture in Lean 4}.
+Substack, February 2026.
+\url{https://johnjanik.substack.com/p/i-built-9000-line-proof-assistant}.
+(No public source repository or preprint of this formalization could be located
+at the time of writing; the present paper does not depend on it.)
 
 \bibitem{Baker1966}
 A.~Baker.
@@ -286,11 +318,6 @@ Annales de la Facult\'e des Sciences de Toulouse, 1973.
 M.~Laurent, M.~Mignotte, Y.~Nesterenko.
 \emph{Formes lin\'eaires en deux logarithmes et d\'eterminants d'interpolation}.
 J. Number Theory, 1995.
-
-\bibitem{Roof2025}
-T.~Roof.
-\emph{A 2-adic obstruction theorem for Collatz}.
-Preprint, 2025.
 
 \end{thebibliography}
 
